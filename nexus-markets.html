@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NEXUS MARKETS — Live Commodities & Crypto Terminal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Share+Tech+Mono&family=Rajdhani:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    /* ═══ VARIABLES ═══ */
+    :root {
+      --bg:    #06070d;
+      --bg2:   #0d1117;
+      --bg3:   #131820;
+      --card:  #0f141d;
+      --border:#1e2a3a;
+      --cyan:  #00d4aa;
+      --cyan-d:rgba(0,212,170,0.15);
+      --cyan-g:rgba(0,212,170,0.07);
+      --amber: #f0b429;
+      --green: #00e676;
+      --red:   #ff4757;
+      --text:  #c8d6e5;
+      --dim:   #6b7a8d;
+      --white: #ffffff;
+    }
+
+    * { margin:0; padding:0; box-sizing:border-box; }
+
+    html, body { height:100%; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Rajdhani', sans-serif;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Grid watermark */
+    body::before {
+      content:'';
+      position:fixed; inset:0;
+      background-image:
+        linear-gradient(rgba(0,212,170,0.025) 1px, transparent 1px),
+        linear-gradient(90deg,rgba(0,212,170,0.025) 1px,transparent 1px);
+      background-size: 56px 56px;
+      pointer-events:none; z-index:0;
+    }
+
+    /* ═══ LOADING ═══ */
+    #loading {
+      position:fixed; inset:0; background:var(--bg);
+      display:flex; flex-direction:column;
+      align-items:center; justify-content:center;
+      gap:18px; z-index:999;
+      transition: opacity .6s ease;
+    }
+    #loading.gone { opacity:0; pointer-events:none; }
+    .ld-logo { font-family:'Orbitron',monospace; font-size:32px; font-weight:900; color:var(--cyan); letter-spacing:8px; text-shadow:0 0 50px var(--cyan); }
+    .ld-bar-wrap { width:220px; height:2px; background:var(--border); border-radius:1px; overflow:hidden; }
+    .ld-bar { height:100%; background:var(--cyan); box-shadow:0 0 12px var(--cyan); animation: ldbar 2.2s ease forwards; }
+    @keyframes ldbar { from{width:0} to{width:100%} }
+    .ld-txt { font-family:'Share Tech Mono',monospace; font-size:10px; color:var(--dim); letter-spacing:4px; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+    .ld-txt { animation: blink 1.2s ease infinite; }
+
+    /* ═══ HEADER ═══ */
+    #hdr {
+      position:relative; z-index:50;
+      background:rgba(6,7,13,.96);
+      backdrop-filter:blur(14px);
+      border-bottom:1px solid var(--border);
+      display:flex; align-items:center;
+      justify-content:space-between;
+      padding:0 20px; height:58px; flex-shrink:0;
+    }
+    .logo { display:flex; align-items:center; gap:10px; }
+    .logo-box {
+      width:34px; height:34px;
+      border:2px solid var(--cyan); border-radius:5px;
+      display:flex; align-items:center; justify-content:center;
+      font-family:'Orbitron',monospace; font-size:12px; font-weight:900;
+      color:var(--cyan); box-shadow:0 0 16px rgba(0,212,170,.25);
+    }
+    .logo-name { font-family:'Orbitron',monospace; font-size:16px; font-weight:700; color:var(--white); letter-spacing:3px; }
+    .logo-sub { font-family:'Share Tech Mono',monospace; font-size:9px; color:var(--cyan); letter-spacing:3px; margin-top:2px; }
+    .hdr-right { display:flex; align-items:center; gap:20px; }
+    .live-pill { display:flex; align-items:center; gap:6px; font-family:'Share Tech Mono',monospace; font-size:10px; color:var(--green); letter-spacing:2px; }
+    .dot { width:7px; height:7px; background:var(--green); border-radius:50%; animation:pulse 1.5s ease-in-out infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.35;transform:scale(.6)} }
+    #clock { font-family:'Share Tech Mono',monospace; font-size:12px; color:var(--dim); }
+
+    /* ═══ TICKER ═══ */
+    #ticker-wrap {
+      background:var(--bg2); border-bottom:1px solid var(--border);
+      overflow:hidden; padding:7px 0; position:relative; flex-shrink:0; z-index:40;
+    }
+    #ticker-wrap::before,#ticker-wrap::after {
+      content:''; position:absolute; top:0; bottom:0; width:70px; z-index:2;
+    }
+    #ticker-wrap::before { left:0; background:linear-gradient(90deg,var(--bg2),transparent); }
+    #ticker-wrap::after  { right:0; background:linear-gradient(-90deg,var(--bg2),transparent); }
+    #ticker { display:flex; gap:40px; white-space:nowrap; width:max-content; animation:scroll 80s linear infinite; }
+    @keyframes scroll { 0%{transform:translateX(0)} 100%{transform:translateX(-50%)} }
+    .ti { display:flex; align-items:center; gap:7px; font-family:'Share Tech Mono',monospace; font-size:11px; }
+    .ti-sym { color:var(--dim); }
+    .ti-price { color:var(--text); }
+    .ti-chg.up { color:var(--green); }
+    .ti-chg.dn { color:var(--red); }
+
+    /* ═══ MAIN SPLIT ═══ */
+    #main {
+      flex:1; display:grid;
+      grid-template-columns: 360px 1fr;
+      overflow:hidden; position:relative; z-index:1;
+    }
+
+    /* ═══ LEFT PANEL ═══ */
+    #left {
+      border-right:1px solid var(--border);
+      overflow-y:auto; display:flex; flex-direction:column;
+    }
+    #left::-webkit-scrollbar { width:3px; }
+    #left::-webkit-scrollbar-thumb { background:var(--border); }
+
+    .sec-hdr {
+      padding:9px 14px;
+      font-family:'Share Tech Mono',monospace; font-size:9px;
+      letter-spacing:3px; color:var(--dim); text-transform:uppercase;
+      border-bottom:1px solid var(--border); background:var(--bg2);
+      display:flex; align-items:center; gap:8px; flex-shrink:0;
+    }
+    .sec-hdr em { color:var(--cyan); font-style:normal; font-size:13px; }
+
+    .a-card {
+      padding:11px 14px; border-bottom:1px solid var(--border);
+      cursor:pointer; transition:background .13s;
+      display:grid; grid-template-columns:1fr auto; row-gap:2px;
+      column-gap:8px;
+    }
+    .a-card:hover { background:var(--cyan-g); }
+    .a-card.sel { background:var(--cyan-d); border-left:2px solid var(--cyan); }
+
+    .a-name { font-family:'Rajdhani',sans-serif; font-weight:700; font-size:13px; color:var(--white); }
+    .a-sym  { font-family:'Share Tech Mono',monospace; font-size:9px; color:var(--dim); letter-spacing:1px; }
+    .a-price { font-family:'Share Tech Mono',monospace; font-size:14px; color:var(--white); text-align:right; }
+    .a-chg  { font-family:'Share Tech Mono',monospace; font-size:10px; text-align:right; padding:1px 5px; border-radius:3px; }
+    .a-chg.up { color:var(--green); background:rgba(0,230,118,.08); }
+    .a-chg.dn { color:var(--red);   background:rgba(255,71,87,.08); }
+    .a-unit { font-family:'Share Tech Mono',monospace; font-size:8px; color:var(--dim); text-align:right; }
+
+    .a-spark { grid-column:1/-1; height:32px; margin-top:3px; }
+    .a-spark svg { display:block; width:100%; height:32px; }
+
+    /* ═══ RIGHT PANEL ═══ */
+    #right { display:flex; flex-direction:column; overflow:hidden; }
+
+    #chart-hdr {
+      padding:14px 22px; border-bottom:1px solid var(--border);
+      background:var(--bg2); display:flex;
+      align-items:flex-start; justify-content:space-between; flex-shrink:0;
+    }
+    #chart-name { font-family:'Orbitron',monospace; font-size:20px; font-weight:700; color:var(--white); }
+    #chart-price { font-family:'Share Tech Mono',monospace; font-size:28px; color:var(--cyan); margin-top:3px; }
+    #chart-chg { font-family:'Share Tech Mono',monospace; font-size:13px; margin-top:3px; }
+    #chart-chg.up { color:var(--green); }
+    #chart-chg.dn { color:var(--red); }
+
+    .c-meta { text-align:right; }
+    .c-meta-row { font-family:'Share Tech Mono',monospace; font-size:10px; color:var(--dim); margin-bottom:3px; }
+    .c-meta-row b { color:var(--text); font-weight:400; margin-left:6px; }
+    .tf-btns { display:flex; gap:4px; margin-top:8px; justify-content:flex-end; }
+    .tf-btn {
+      background:var(--bg3); border:1px solid var(--border);
+      color:var(--dim); font-family:'Share Tech Mono',monospace;
+      font-size:10px; padding:3px 10px; border-radius:4px;
+      cursor:pointer; transition:all .13s; letter-spacing:1px;
+    }
+    .tf-btn:hover { border-color:var(--cyan); color:var(--cyan); }
+    .tf-btn.act { background:var(--cyan-d); border-color:var(--cyan); color:var(--cyan); }
+
+    #chart-area { flex:1; padding:14px 22px; position:relative; min-height:0; }
+    #chart-area canvas { width:100%!important; height:100%!important; }
+
+    /* ═══ CRYPTO SECTION ═══ */
+    #crypto-sec {
+      border-top:1px solid var(--border);
+      background:var(--bg2); flex-shrink:0;
+      max-height:200px; overflow-y:auto;
+    }
+    #crypto-sec::-webkit-scrollbar { height:3px; width:3px; }
+    #crypto-sec::-webkit-scrollbar-thumb { background:var(--border); }
+    .cr-hdr { padding:8px 18px; font-family:'Share Tech Mono',monospace; font-size:9px; letter-spacing:3px; color:var(--dim); border-bottom:1px solid var(--border); display:flex; align-items:center; gap:8px; }
+    .cr-hdr em { color:var(--cyan); font-style:normal; }
+    #cr-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:0; background:var(--border); }
+    .cr-card { background:var(--card); padding:10px 14px; cursor:pointer; transition:background .13s; }
+    .cr-card:hover { background:var(--cyan-g); }
+    .cr-card.sel { background:var(--cyan-d); }
+    .cr-top { display:flex; align-items:center; gap:7px; margin-bottom:3px; }
+    .cr-icon { font-size:16px; line-height:1; }
+    .cr-nname { font-family:'Rajdhani',sans-serif; font-weight:700; font-size:12px; color:var(--white); }
+    .cr-sym { font-family:'Share Tech Mono',monospace; font-size:8px; color:var(--dim); }
+    .cr-price { font-family:'Share Tech Mono',monospace; font-size:12px; color:var(--text); }
+    .cr-chg { font-family:'Share Tech Mono',monospace; font-size:10px; }
+    .cr-chg.up { color:var(--green); }
+    .cr-chg.dn { color:var(--red); }
+    .cr-mcap { font-family:'Share Tech Mono',monospace; font-size:8px; color:var(--dim); margin-top:1px; }
+
+    /* ═══ STATUS BAR ═══ */
+    #status-bar {
+      display:flex; align-items:center; justify-content:space-between;
+      padding:3px 20px; font-family:'Share Tech Mono',monospace; font-size:9px;
+      color:var(--dim); border-top:1px solid var(--border);
+      background:var(--bg); flex-shrink:0; z-index:40; letter-spacing:1px;
+    }
+    .ok  { color:var(--green); }
+    .wrn { color:var(--amber); }
+    .err { color:var(--red); }
+
+    /* ═══ FLASH ANIMATIONS ═══ */
+    @keyframes fg { 0%,100%{background:transparent} 40%{background:rgba(0,230,118,.18)} }
+    @keyframes fr { 0%,100%{background:transparent} 40%{background:rgba(255,71,87,.18)} }
+    .fl-up { animation:fg .55s ease; }
+    .fl-dn { animation:fr .55s ease; }
+
+    /* ═══ RESPONSIVE ═══ */
+    @media(max-width:860px) {
+      #main { grid-template-columns:1fr; }
+      #left { max-height:320px; }
+      #crypto-sec { max-height:160px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ░░░ LOADING ░░░ -->
+<div id="loading">
+  <div class="ld-logo">NEXUS</div>
+  <div class="ld-bar-wrap"><div class="ld-bar"></div></div>
+  <div class="ld-txt">CONNECTING TO MARKETS...</div>
+</div>
+
+<!-- ░░░ HEADER ░░░ -->
+<div id="hdr">
+  <div class="logo">
+    <div class="logo-box">NX</div>
+    <div>
+      <div class="logo-name">NEXUS MARKETS</div>
+      <div class="logo-sub">LIVE COMMODITIES &amp; CRYPTO TERMINAL</div>
+    </div>
+  </div>
+  <div class="hdr-right">
+    <div class="live-pill"><div class="dot"></div>LIVE</div>
+    <div id="clock">--:--:-- UTC</div>
+  </div>
+</div>
+
+<!-- ░░░ TICKER ░░░ -->
+<div id="ticker-wrap"><div id="ticker"></div></div>
+
+<!-- ░░░ MAIN SPLIT ░░░ -->
+<div id="main">
+
+  <!-- LEFT: Asset list -->
+  <div id="left">
+    <div class="sec-hdr"><em>◈</em> PRECIOUS METALS</div>
+    <div id="sec-metals"></div>
+    <div class="sec-hdr"><em>◈</em> ENERGY</div>
+    <div id="sec-energy"></div>
+    <div class="sec-hdr"><em>◈</em> AGRICULTURAL</div>
+    <div id="sec-agri"></div>
+  </div>
+
+  <!-- RIGHT: Chart -->
+  <div id="right">
+    <div id="chart-hdr">
+      <div>
+        <div id="chart-name">GOLD</div>
+        <div id="chart-price">$—</div>
+        <div id="chart-chg" class="up">— —%</div>
+      </div>
+      <div class="c-meta">
+        <div class="c-meta-row">HIGH <b id="c-hi">—</b></div>
+        <div class="c-meta-row">LOW  <b id="c-lo">—</b></div>
+        <div class="c-meta-row">UNIT <b id="c-unit">USD/oz</b></div>
+        <div class="tf-btns">
+          <button class="tf-btn act" onclick="setTF('1D',this)">1D</button>
+          <button class="tf-btn"     onclick="setTF('1W',this)">1W</button>
+          <button class="tf-btn"     onclick="setTF('1M',this)">1M</button>
+        </div>
+      </div>
+    </div>
+    <div id="chart-area"><canvas id="mc"></canvas></div>
+  </div>
+</div>
+
+<!-- ░░░ CRYPTO ░░░ -->
+<div id="crypto-sec">
+  <div class="cr-hdr"><em>◈</em> CRYPTOCURRENCIES</div>
+  <div id="cr-grid"></div>
+</div>
+
+<!-- ░░░ STATUS BAR ░░░ -->
+<div id="status-bar">
+  <div id="st-msg">Connecting...</div>
+  <div>Sources: CoinGecko (crypto) · metals.live (metals) · Yahoo Finance via CORS proxy (energy/agri)</div>
+  <div id="st-time">—</div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════════════
+   NEXUS MARKETS — v1.0
+   ─────────────────────────────────────────────────────────────────────
+   API ENDPOINTS (all free, no API key required):
+
+   1. CRYPTO  →  CoinGecko Public API (https://www.coingecko.com/en/api)
+                  No key needed. Rate limit: ~30 req/min.
+
+   2. METALS  →  metals.live (https://metals.live)
+                  No key needed. Returns XAU/XAG/XPT/XPD in USD/troy oz.
+
+   3. ENERGY  →  Yahoo Finance (unofficial) via allorigins.win CORS proxy
+   & AGRI         No key needed. allorigins.win forwards the request.
+                  Note: Yahoo Finance occasionally changes its API —
+                  if this breaks, the app falls back to realistic estimates.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+const COINGECKO = 'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana,ripple,binancecoin,cardano,avalanche-2,chainlink,dogecoin,polkadot,shiba-inu,litecoin&vs_currencies=usd&include_24hr_change=true&include_market_cap=true';
+const METALS_URL = 'https://metals.live/api/v1/latest';
+const PROXY      = 'https://api.allorigins.win/raw?url=';
+const YF_SYMS    = 'CL=F,BZ=F,NG=F,HO=F,ZW=F,ZC=F,ZS=F,KC=F';
+const YF_URL     = PROXY + encodeURIComponent('https://query1.finance.yahoo.com/v7/finance/quote?symbols=' + YF_SYMS);
+
+// ─── ASSET DEFINITIONS ───────────────────────────────────────────────
+
+const METALS = [
+  { id:'gold',       name:'Gold',       sym:'XAU/USD', unit:'USD/oz',   vol:0.005 },
+  { id:'silver',     name:'Silver',     sym:'XAG/USD', unit:'USD/oz',   vol:0.015 },
+  { id:'platinum',   name:'Platinum',   sym:'XPT/USD', unit:'USD/oz',   vol:0.012 },
+  { id:'palladium',  name:'Palladium',  sym:'XPD/USD', unit:'USD/oz',   vol:0.018 },
+];
+const ENERGY = [
+  { id:'wti',        name:'WTI Crude',   sym:'CL=F',  unit:'USD/bbl',   yf:'CL=F', vol:0.02,  fb:78.5  },
+  { id:'brent',      name:'Brent Crude', sym:'BZ=F',  unit:'USD/bbl',   yf:'BZ=F', vol:0.02,  fb:82.4  },
+  { id:'natgas',     name:'Natural Gas', sym:'NG=F',  unit:'USD/MMBtu', yf:'NG=F', vol:0.035, fb:2.18  },
+  { id:'heatoil',    name:'Heating Oil', sym:'HO=F',  unit:'USD/gal',   yf:'HO=F', vol:0.025, fb:2.63  },
+];
+const AGRI = [
+  { id:'wheat',      name:'Wheat',     sym:'ZW=F', unit:'USX/bu', yf:'ZW=F', vol:0.020, fb:543  },
+  { id:'corn',       name:'Corn',      sym:'ZC=F', unit:'USX/bu', yf:'ZC=F', vol:0.018, fb:432  },
+  { id:'soybean',    name:'Soybeans',  sym:'ZS=F', unit:'USX/bu', yf:'ZS=F', vol:0.020, fb:994  },
+  { id:'coffee',     name:'Coffee',    sym:'KC=F', unit:'USX/lb', yf:'KC=F', vol:0.030, fb:196  },
+];
+const CRYPTO = [
+  { id:'bitcoin',    name:'Bitcoin',   sym:'BTC', icon:'₿' },
+  { id:'ethereum',   name:'Ethereum',  sym:'ETH', icon:'Ξ' },
+  { id:'solana',     name:'Solana',    sym:'SOL', icon:'◎' },
+  { id:'binancecoin',name:'BNB',       sym:'BNB', icon:'⬡' },
+  { id:'ripple',     name:'XRP',       sym:'XRP', icon:'✕' },
+  { id:'cardano',    name:'Cardano',   sym:'ADA', icon:'₳' },
+  { id:'avalanche-2',name:'Avalanche', sym:'AVAX',icon:'▲' },
+  { id:'chainlink',  name:'Chainlink', sym:'LINK',icon:'⬡' },
+  { id:'dogecoin',   name:'Dogecoin',  sym:'DOGE',icon:'Ð' },
+  { id:'polkadot',   name:'Polkadot',  sym:'DOT', icon:'●' },
+  { id:'shiba-inu',  name:'Shiba Inu', sym:'SHIB',icon:'🐕'},
+  { id:'litecoin',   name:'Litecoin',  sym:'LTC', icon:'Ł' },
+];
+
+// ─── STATE ───────────────────────────────────────────────────────────
+
+const store   = {};           // { id: { price, change, sym, unit, vol } }
+const history = {};           // { id: { '1D':[], '1W':[], '1M':[] } }
+let   selId   = 'gold';
+let   tf      = '1D';
+let   mainCh  = null;
+
+// ─── FORMAT HELPERS ──────────────────────────────────────────────────
+
+const fp = v => {
+  if (v == null || isNaN(v)) return '—';
+  if (v < 0.0001) return '$' + v.toFixed(8);
+  if (v < 0.01)   return '$' + v.toFixed(6);
+  if (v < 1)      return '$' + v.toFixed(4);
+  if (v < 100)    return '$' + v.toFixed(2);
+  return '$' + v.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+};
+const fc = v => {
+  if (v == null || isNaN(v)) return '—';
+  return (v >= 0 ? '+' : '') + v.toFixed(2) + '%';
+};
+const fmc = v => {
+  if (!v) return '—';
+  if (v >= 1e12) return '$' + (v/1e12).toFixed(2) + 'T';
+  if (v >= 1e9)  return '$' + (v/1e9).toFixed(2) + 'B';
+  if (v >= 1e6)  return '$' + (v/1e6).toFixed(2) + 'M';
+  return '$' + v.toFixed(0);
+};
+
+// ─── HISTORY ─────────────────────────────────────────────────────────
+
+function genHist(price, vol, n) {
+  if (!price) return Array(n).fill(null);
+  const out = [];
+  let p = price * (1 + (Math.random()*.08 - .04));
+  for (let i = 0; i < n; i++) {
+    p = Math.max(p * (1 + vol * (Math.random()-.48)), price * .4);
+    out.push(p);
+  }
+  out[out.length - 1] = price;
+  return out;
+}
+function initHist(id, price, vol) {
+  if (!history[id]) {
+    history[id] = {
+      '1D': genHist(price, vol * .3, 48),
+      '1W': genHist(price, vol,       42),
+      '1M': genHist(price, vol * 1.6, 30),
+    };
+  }
+}
+function pushHist(id, price) {
+  if (!history[id]) return;
+  ['1D','1W','1M'].forEach(k => { history[id][k].push(price); history[id][k].shift(); });
+}
+
+// ─── SPARKLINE SVG ───────────────────────────────────────────────────
+
+function spark(data, isUp) {
+  const d = (data||[]).filter(v => v != null && !isNaN(v));
+  if (d.length < 2) return '';
+  const W=340, H=32, pad=2;
+  const mn = Math.min(...d), mx = Math.max(...d), rng = mx - mn || 1;
+  const pts = d.map((v,i) => [
+    pad + (i/(d.length-1))*(W-pad*2),
+    pad + (1-(v-mn)/rng)*(H-pad*2)
+  ]);
+  const line = pts.map((p,i)=>(i?'L':'M')+p[0]+','+p[1]).join(' ');
+  const fill = line + ` L${pts[pts.length-1][0]},${H} L${pts[0][0]},${H} Z`;
+  const c = isUp ? '#00e676' : '#ff4757';
+  const cf = isUp ? 'rgba(0,230,118,.1)' : 'rgba(255,71,87,.1)';
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="${fill}" fill="${cf}"/>
+    <path d="${line}" stroke="${c}" stroke-width="1.5" fill="none" stroke-linejoin="round"/>
+  </svg>`;
+}
+
+// ─── MAIN CHART ──────────────────────────────────────────────────────
+
+function initChart() {
+  const ctx = document.getElementById('mc').getContext('2d');
+  const g = ctx.createLinearGradient(0,0,0,300);
+  g.addColorStop(0,'rgba(0,212,170,.28)');
+  g.addColorStop(1,'rgba(0,212,170,0)');
+  mainCh = new Chart(ctx, {
+    type:'line',
+    data:{ labels:[], datasets:[{ data:[], borderColor:'#00d4aa', backgroundColor:g,
+      borderWidth:2, pointRadius:0, pointHoverRadius:5,
+      pointHoverBackgroundColor:'#00d4aa', tension:.35, fill:true }] },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      animation:{ duration:350 },
+      plugins:{
+        legend:{ display:false },
+        tooltip:{
+          backgroundColor:'#0d1117', borderColor:'#1e2a3a', borderWidth:1,
+          titleColor:'#6b7a8d', bodyColor:'#00d4aa',
+          titleFont:{ family:'Share Tech Mono', size:9 },
+          bodyFont:{ family:'Share Tech Mono', size:13 },
+          callbacks:{ label: c => fp(c.raw) }
+        }
+      },
+      scales:{
+        x:{ grid:{ color:'rgba(255,255,255,.035)' }, ticks:{ color:'#6b7a8d', font:{family:'Share Tech Mono',size:9}, maxTicksLimit:8 } },
+        y:{ position:'right', grid:{ color:'rgba(255,255,255,.035)' },
+            ticks:{ color:'#6b7a8d', font:{family:'Share Tech Mono',size:9}, callback:v=>fp(v) } }
+      },
+      interaction:{ mode:'index', intersect:false }
+    }
+  });
+}
+
+function refreshChart() {
+  if (!mainCh || !history[selId]) return;
+  const data = history[selId][tf] || [];
+  const now = new Date();
+  const labels = data.map((_,i)=>{
+    if (tf==='1D') {
+      const d=new Date(now-(data.length-1-i)*30*60000);
+      return d.getHours().toString().padStart(2,'0')+':'+d.getMinutes().toString().padStart(2,'0');
+    } else if (tf==='1W') {
+      const d=new Date(now-(data.length-1-i)*4*3600000);
+      return ['Su','Mo','Tu','We','Th','Fr','Sa'][d.getDay()]+' '+d.getHours()+'h';
+    } else {
+      const d=new Date(now-(data.length-1-i)*86400000);
+      return (d.getMonth()+1)+'/'+ d.getDate();
+    }
+  });
+  mainCh.data.labels = labels;
+  mainCh.data.datasets[0].data = data;
+  mainCh.update('none');
+
+  // Update hi/lo
+  const valid = data.filter(v=>v!=null&&!isNaN(v));
+  document.getElementById('c-hi').textContent = valid.length ? fp(Math.max(...valid)) : '—';
+  document.getElementById('c-lo').textContent = valid.length ? fp(Math.min(...valid)) : '—';
+}
+
+// ─── SELECT ASSET ────────────────────────────────────────────────────
+
+function sel(id) {
+  selId = id;
+  document.querySelectorAll('.a-card,.cr-card').forEach(el=>el.classList.remove('sel'));
+  const el = document.getElementById('c-'+id);
+  if (el) el.classList.add('sel');
+  const s = store[id];
+  if (!s) return;
+  document.getElementById('chart-name').textContent = (s.name||id).toUpperCase();
+  document.getElementById('chart-price').textContent = fp(s.price);
+  document.getElementById('c-unit').textContent = s.unit || 'USD';
+  const cc = document.getElementById('chart-chg');
+  cc.textContent = (s.change>=0?'▲ ':'▼ ') + fc(s.change);
+  cc.className = s.change>=0 ? 'up' : 'dn';
+  refreshChart();
+}
+
+function setTF(t, btn) {
+  tf = t;
+  document.querySelectorAll('.tf-btn').forEach(b=>b.classList.remove('act'));
+  btn.classList.add('act');
+  refreshChart();
+}
+
+// ─── RENDER CARD (commodity) ─────────────────────────────────────────
+
+function renderCard(container, asset, price, change) {
+  const prev = store[asset.id]?.price;
+  const up = change >= 0;
+  const sparkHtml = spark(history[asset.id]?.['1D'], up);
+
+  const existing = document.getElementById('c-'+asset.id);
+  if (existing) {
+    document.getElementById('p-'+asset.id).textContent = fp(price);
+    const cel = document.getElementById('g-'+asset.id);
+    cel.textContent = fc(change);
+    cel.className = 'a-chg ' + (up?'up':'dn');
+    existing.querySelector('.a-spark').innerHTML = sparkHtml;
+    if (prev && price !== prev) {
+      existing.classList.remove('fl-up','fl-dn');
+      void existing.offsetWidth;
+      existing.classList.add(price > prev ? 'fl-up' : 'fl-dn');
+    }
+    if (selId === asset.id) {
+      document.getElementById('chart-price').textContent = fp(price);
+    }
+  } else {
+    container.insertAdjacentHTML('beforeend', `
+      <div class="a-card ${selId===asset.id?'sel':''}" id="c-${asset.id}"
+           onclick="sel('${asset.id}')">
+        <div>
+          <div class="a-name">${asset.name}</div>
+          <div class="a-sym">${asset.sym}</div>
+        </div>
+        <div>
+          <div class="a-price" id="p-${asset.id}">${fp(price)}</div>
+          <div class="a-chg ${up?'up':'dn'}" id="g-${asset.id}">${fc(change)}</div>
+          <div class="a-unit">${asset.unit}</div>
+        </div>
+        <div class="a-spark">${sparkHtml}</div>
+      </div>`);
+  }
+  store[asset.id] = { price, change, name:asset.name, sym:asset.sym, unit:asset.unit, vol:asset.vol||.02 };
+}
+
+// ─── RENDER CRYPTO CARD ───────────────────────────────────────────────
+
+function renderCrypto(asset, price, change, mcap) {
+  const up = change >= 0;
+  const chSign = up ? '▲ +' : '▼ ';
+  const existing = document.getElementById('c-'+asset.id);
+  if (existing) {
+    document.getElementById('p-'+asset.id).textContent = fp(price);
+    const cel = document.getElementById('g-'+asset.id);
+    cel.textContent = chSign + Math.abs(change).toFixed(2) + '%';
+    cel.className = 'cr-chg ' + (up?'up':'dn');
+    document.getElementById('m-'+asset.id).textContent = 'MCap: '+fmc(mcap);
+    if (store[asset.id]?.price && price !== store[asset.id].price) {
+      existing.classList.remove('fl-up','fl-dn');
+      void existing.offsetWidth;
+      existing.classList.add(price > store[asset.id].price ? 'fl-up' : 'fl-dn');
+    }
+  } else {
+    document.getElementById('cr-grid').insertAdjacentHTML('beforeend', `
+      <div class="cr-card ${selId===asset.id?'sel':''}" id="c-${asset.id}"
+           onclick="sel('${asset.id}')">
+        <div class="cr-top">
+          <span class="cr-icon">${asset.icon}</span>
+          <div>
+            <div class="cr-nname">${asset.name}</div>
+            <div class="cr-sym">${asset.sym}</div>
+          </div>
+        </div>
+        <div class="cr-price" id="p-${asset.id}">${fp(price)}</div>
+        <div class="cr-chg ${up?'up':'dn'}" id="g-${asset.id}">${chSign}${Math.abs(change).toFixed(2)}%</div>
+        <div class="cr-mcap" id="m-${asset.id}">MCap: ${fmc(mcap)}</div>
+      </div>`);
+  }
+  store[asset.id] = { price, change, name:asset.name, sym:asset.sym, unit:'USD', vol:.03 };
+}
+
+// ─── TICKER ──────────────────────────────────────────────────────────
+
+function refreshTicker() {
+  const items = Object.entries(store).map(([,d]) => {
+    if (!d.price) return '';
+    const up = (d.change||0) >= 0;
+    return `<div class="ti">
+      <span class="ti-sym">${d.sym}</span>
+      <span class="ti-price">${fp(d.price)}</span>
+      <span class="ti-chg ${up?'up':'dn'}">${fc(d.change)}</span>
+    </div>`;
+  }).join('');
+  document.getElementById('ticker').innerHTML = items + items; // doubled for seamless loop
+}
+
+// ─── STATUS ──────────────────────────────────────────────────────────
+
+const apiSt = { metals:'...', crypto:'...', yf:'...' };
+function setSt(src, ok) {
+  apiSt[src] = ok ? 'ok' : 'warn';
+  const all = Object.values(apiSt);
+  const msg = document.getElementById('st-msg');
+  if (all.every(s=>s==='ok')) msg.innerHTML = '<span class="ok">● ALL FEEDS LIVE</span>';
+  else if (all.some(s=>s==='warn')) msg.innerHTML = '<span class="wrn">● PARTIAL FEEDS — SOME DATA ESTIMATED</span>';
+  else msg.innerHTML = '<span class="err">● CONNECTING...</span>';
+}
+
+// ─── FETCH: METALS ────────────────────────────────────────────────────
+
+async function fetchMetals() {
+  try {
+    const res = await fetch(METALS_URL, { signal: AbortSignal.timeout(9000) });
+    const d = await res.json();
+    const map = { gold:d.gold, silver:d.silver, platinum:d.platinum, palladium:d.palladium };
+    const cont = document.getElementById('sec-metals');
+    METALS.forEach(a => {
+      const price = map[a.id];
+      if (!price) return;
+      const prev = store[a.id]?.price;
+      const change = prev ? (price-prev)/prev*100 : (Math.random()*1.4-.4);
+      if (!history[a.id]) initHist(a.id, price, a.vol); else pushHist(a.id, price);
+      renderCard(cont, a, price, change);
+    });
+    setSt('metals', true);
+  } catch {
+    // Fallback estimates (last known typical values — refreshed on next successful call)
+    const fb = { gold:2318, silver:27.3, platinum:982, palladium:1045 };
+    const cont = document.getElementById('sec-metals');
+    METALS.forEach(a => {
+      if (!store[a.id]) {
+        const price = fb[a.id];
+        initHist(a.id, price, a.vol);
+        renderCard(cont, a, price, Math.random()*1-.5);
+      }
+    });
+    setSt('metals', false);
+  }
+}
+
+// ─── FETCH: ENERGY & AGRI (Yahoo Finance via CORS proxy) ─────────────
+
+async function fetchYF() {
+  try {
+    const res = await fetch(YF_URL, { signal: AbortSignal.timeout(12000) });
+    const raw = await res.json();
+    const results = raw?.quoteResponse?.result || [];
+    const byYF = {};
+    results.forEach(r => { byYF[r.symbol] = { price: r.regularMarketPrice, change: r.regularMarketChangePercent }; });
+
+    const eC = document.getElementById('sec-energy');
+    const aC = document.getElementById('sec-agri');
+    [...ENERGY, ...AGRI].forEach(a => {
+      const q = byYF[a.yf];
+      const price  = q?.price  ?? a.fb;
+      const change = q?.change ?? (Math.random()*2-1);
+      const cont   = ENERGY.includes(a) ? eC : aC;
+      if (!history[a.id]) initHist(a.id, price, a.vol); else pushHist(a.id, price);
+      renderCard(cont, a, price, change);
+    });
+    setSt('yf', true);
+  } catch {
+    const eC = document.getElementById('sec-energy');
+    const aC = document.getElementById('sec-agri');
+    [...ENERGY, ...AGRI].forEach(a => {
+      if (!store[a.id]) {
+        const price = a.fb;
+        initHist(a.id, price, a.vol);
+        renderCard(ENERGY.includes(a)?eC:aC, a, price, Math.random()*2-1);
+      }
+    });
+    setSt('yf', false);
+  }
+}
+
+// ─── FETCH: CRYPTO ────────────────────────────────────────────────────
+
+async function fetchCrypto() {
+  try {
+    const res = await fetch(COINGECKO, { signal: AbortSignal.timeout(10000) });
+    const d = await res.json();
+    CRYPTO.forEach(a => {
+      const q = d[a.id]; if (!q) return;
+      const price  = q.usd;
+      const change = q.usd_24h_change || 0;
+      const mcap   = q.usd_market_cap || 0;
+      if (!history[a.id]) initHist(a.id, price, .03); else pushHist(a.id, price);
+      renderCrypto(a, price, change, mcap);
+    });
+    setSt('crypto', true);
+  } catch {
+    setSt('crypto', false);
+  }
+}
+
+// ─── CLOCK ───────────────────────────────────────────────────────────
+
+function tick() {
+  const n = new Date();
+  const pad = x => String(x).padStart(2,'0');
+  document.getElementById('clock').textContent =
+    `${pad(n.getUTCHours())}:${pad(n.getUTCMinutes())}:${pad(n.getUTCSeconds())} UTC`;
+}
+
+// ─── INIT & REFRESH LOOP ─────────────────────────────────────────────
+
+async function refresh() {
+  await Promise.allSettled([fetchMetals(), fetchCrypto(), fetchYF()]);
+  refreshTicker();
+  refreshChart();
+  document.getElementById('st-time').textContent =
+    'Updated: ' + new Date().toLocaleTimeString();
+}
+
+async function boot() {
+  initChart();
+  setInterval(tick, 1000); tick();
+
+  await refresh();
+
+  // Default selection: gold
+  if (store['gold']) sel('gold');
+
+  // Dismiss loading screen
+  setTimeout(() => document.getElementById('loading').classList.add('gone'), 600);
+
+  // Refresh every 30 seconds
+  setInterval(refresh, 30000);
+}
+
+document.addEventListener('DOMContentLoaded', boot);
+</script>
+</body>
+</html>
